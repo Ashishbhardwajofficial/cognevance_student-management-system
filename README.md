@@ -1,6 +1,16 @@
 # Student Management System
 
-A full stack Student Management System built with **Java Spring Boot**, **Spring JDBC (JdbcTemplate)**, and **MySQL**, with a responsive **HTML / CSS / JavaScript** frontend. It lets you add, view, search, update, and delete student records through REST APIs.
+A full stack Student Management System built with **Java Spring Boot**, **Spring JDBC (JdbcTemplate)**, and **MySQL**, with a responsive **HTML / CSS / JavaScript** frontend. It lets you add, view, search, update, and delete student records through REST APIs. The project is deployed online: the Spring Boot backend runs on **Render** (Docker), the static frontend is also published on **Netlify**, and the production database is **TiDB Cloud Starter** (MySQL-compatible).
+
+## Live Demo
+
+| Deployment | URL |
+|---|---|
+| **Full application on Render** (REST API + frontend) | https://student-management-system-2ywr.onrender.com |
+| **Frontend on Netlify** (static, calls the Render API) | https://ashish-student-management-system.netlify.app |
+| **GitHub repository** | https://github.com/Ashishbhardwajofficial/cognevance_student-management-system |
+
+> Render's free instance sleeps after 15 minutes of inactivity — the first request may take 30–60 seconds to wake up. TiDB Cloud Starter scales to zero when idle, so the first query after idle can also take a few extra seconds. The live database contains two sample students (Rahul Sharma, Ashish Kumar Ray).
 
 ## Features
 
@@ -23,13 +33,16 @@ A full stack Student Management System built with **Java Spring Boot**, **Spring
 | Language | Java 21 |
 | Backend Framework | Spring Boot 4.2.1 (Spring MVC, Spring JDBC) |
 | Data Access | JdbcTemplate + RowMapper (no JPA/Hibernate) |
-| Database | MySQL 8 (`mysql-connector-j`) |
+| Database (local) | MySQL 8 (`mysql-connector-j`) |
+| Database (live) | TiDB Cloud Starter — MySQL-compatible, TLS required |
 | Frontend | HTML5, CSS3 (Grid/Flexbox, responsive), Vanilla JavaScript (Fetch API) |
 | Build Tool | Maven (with Maven Wrapper) |
+| Backend hosting | Render — Docker (multi-stage Java 21 image), free plan, Singapore |
+| Frontend hosting | Netlify — static publish of `src/main/resources/static` |
 
 ## Project Architecture
 
-The application follows a classic layered Spring Boot architecture. The same Spring Boot process serves both the REST API and the frontend static files, which talks to MySQL through plain JDBC (`JdbcTemplate`).
+The application follows a classic layered Spring Boot architecture. The Spring Boot process serves the REST API and also ships the frontend static files (in production the same frontend is additionally published on Netlify, which calls the Render API over CORS). Data is stored in MySQL locally and in TiDB Cloud Starter (MySQL-compatible) in production, accessed through plain JDBC (`JdbcTemplate`).
 
 ```mermaid
 flowchart TB
@@ -49,7 +62,7 @@ flowchart TB
         C -. exceptions .-> E
     end
 
-    DB[("MySQL<br/>student_db.students")]
+    DB[("MySQL local / TiDB Cloud (live)<br/>student_db.students")]
     JS -->|"HTTP + JSON"| C
     D -->|"JDBC prepared statements"| DB
 ```
@@ -153,7 +166,8 @@ Open **http://localhost:8080** in the browser. The frontend is served by Spring 
 
 ## REST API
 
-Base URL: `http://localhost:8080/api/students`
+Base URL (local): `http://localhost:8080/api/students`  
+Base URL (live, Render): `https://student-management-system-2ywr.onrender.com/api/students`
 
 | Method | Endpoint | Description | Success | Errors |
 |---|---|---|---|---|
@@ -249,9 +263,19 @@ Both the REST API and the browser UI were verified against a live MySQL database
 | Responsive | 390px viewport: form becomes single column, table scrolls horizontally |
 | Console / Network | No unexpected JS errors, no failed requests |
 
+**Live deployment verification (Render + Netlify + TiDB Cloud):**
+
+| Check | Result |
+|---|---|
+| Render `/` (HTML) and `/api/students` return 200 with the 2 seeded students | Passed |
+| Render CRUD round-trip: create (201), update (200), duplicate email (409), delete (204) | Passed |
+| CORS preflight from `https://ashish-student-management-system.netlify.app` allowed on Render | Passed |
+| Netlify frontend headless-Chrome E2E (18 checks): loads 2 rows + count, add via form, delete via UI, calls Render API (`GET` 200, `OPTIONS` 200, `POST` 201, `DELETE` 204), no console errors | Passed (18/18) |
+| Final database state after test cleanup: 2 sample students (Rahul Sharma, Ashish Kumar Ray) | Verified |
+
 ## Screenshots
 
-All screenshots were captured from the running application (`http://localhost:8080`) in Chrome.
+All screenshots were captured from the running application (`http://localhost:8080`) in Chrome; the live deployments above serve the same UI.
 
 ### Home — dashboard, add form and student records
 
@@ -327,6 +351,26 @@ Run `database/student_db.sql` on the cloud MySQL/TiDB instance. For the live dem
 - Repository: **https://github.com/Ashishbhardwajofficial/cognevance_student-management-system** (public)
 - Deployment: **Render** (Spring Boot API + static frontend, Docker) + **Netlify** (static frontend) + **TiDB Cloud Starter** (MySQL-compatible database)
 - `.gitignore` excludes `target/`, IDE folders, log files and `.env`. No credentials are committed: `application.properties` reads the database password from the `DB_PASSWORD` environment variable and stores no password value. Cloud credentials live only in Render environment variables.
+
+## Assignment Deliverables Checklist
+
+Mapping to the company task list (`whattobuild.txt`):
+
+| Requirement | Where / Status |
+|---|---|
+| Separate GitHub repository named `cognevance_projectName` | `cognevance_student-management-system` — https://github.com/Ashishbhardwajofficial/cognevance_student-management-system |
+| Complete frontend and backend source code | `src/main/java` (backend), `src/main/resources/static` (frontend) |
+| Database setup | `database/student_db.sql` |
+| Screenshots / demo | `screenshots/` folder + live URLs in [Live Demo](#live-demo) |
+| Deployment links | Render: https://student-management-system-2ywr.onrender.com · Netlify: https://ashish-student-management-system.netlify.app |
+| Project documentation | This README (setup, technologies, APIs, workflow, testing, deployment) |
+| 1. Responsive frontend pages using HTML, CSS, JavaScript | `index.html`, `style.css`, `script.js` — responsive desktop + mobile layout |
+| 2. Backend APIs using Java Spring Boot | Spring Boot 4.2.1 REST API (`StudentController`, `/api/students`) |
+| 3. CRUD operations for student records | `POST` / `GET` / `PUT` / `DELETE` on `/api/students` |
+| 4. Store data in MySQL database | MySQL 8 locally; TiDB Cloud Starter (MySQL-compatible) in production |
+| 5. Forms for adding, updating, deleting students | Add/Update form with edit mode, delete with confirmation |
+| 6. Deploy the application online | Live on Render (backend + frontend) and Netlify (frontend) |
+| 7. Prepare screenshots and project documentation | Screenshots embedded above + this README |
 
 ## Submission Notes
 

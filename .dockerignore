@@ -1,0 +1,14 @@
+.git
+.gitignore
+.gitattributes
+target
+screenshots
+database
+README.md
+.mvn
+mvnw
+mvnw.cmd
+*.log
+.env
+.idea
+.vscode

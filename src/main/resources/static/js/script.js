@@ -1,5 +1,8 @@
-// Backend API URL
-const API_URL = "/api/students";
+// Backend API URL (Netlify hosts the static frontend and calls the Render API)
+const API_URL =
+  (location.hostname.endsWith(".netlify.app")
+    ? "https://student-management-system-2ywr.onrender.com"
+    : "") + "/api/students";
 
 // HTML Elements
 const studentForm = document.getElementById("studentForm");

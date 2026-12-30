@@ -90,6 +90,9 @@ student-management-system/
 │   │           └── js/script.js
 │   └── test/java/com/cognevance/sms/
 │       └── StudentManagementSystemApplicationTests.java
+├── Dockerfile                             # Multi-stage Java 21 build used by Render
+├── .dockerignore
+├── netlify.toml                           # Netlify static frontend config
 └── pom.xml
 ```
 
@@ -272,34 +275,64 @@ All screenshots were captured from the running application (`http://localhost:80
 
 ## Deployment
 
-The app is a single Spring Boot jar that serves both the API and the frontend, so any Java hosting platform works (Render, Railway, etc.).
+### Live URLs
 
-1. Push the repository to GitHub.
-2. Create a **MySQL** database on the hosting provider (or use a managed MySQL service) and run `database/student_db.sql` on it.
-3. Create a **Web Service** on Render/Railway pointing to the repo:
-   - Build command: `./mvnw clean package -DskipTests`
-   - Start command: `java -jar target/student-management-system-0.0.1-SNAPSHOT.jar`
-4. Set environment variables: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (and `PORT` if the platform requires it).
-5. Update `app.cors.allowed-origins` if the frontend is hosted on a different origin.
+| Service | Platform | URL |
+|---------|----------|-----|
+| Full application (API + frontend) | Render (Docker, free plan, Singapore) | https://student-management-system-2ywr.onrender.com |
+| Frontend (static, calls the Render API) | Netlify | https://ashish-student-management-system.netlify.app |
+| Database | TiDB Cloud Starter (MySQL-compatible, free) | host `gateway01.ap-northeast-1.prod.aws.tidbcloud.com`, port `4000`, database `student_db` |
+
+> Render free instances sleep after 15 minutes of inactivity, so the first request may take 30–60 seconds. TiDB Cloud Starter scales to zero when idle, so the first query after idle can take a few extra seconds.
+
+### Cloud architecture
+
+```
+Browser
+  ├── https://ashish-student-management-system.netlify.app   (static HTML/CSS/JS on Netlify)
+  │        └── fetch → https://student-management-system-2ywr.onrender.com/api/students  (CORS enabled)
+  └── https://student-management-system-2ywr.onrender.com    (Spring Boot jar: REST API + same frontend)
+           └── JDBC over TLS → TiDB Cloud Starter (student_db)
+```
+
+The frontend uses relative `/api/students` calls on Render and localhost. Only when served from `*.netlify.app` does `script.js` point to the Render API URL. CORS on Render allows the Netlify origin through the `APP_CORS_ALLOWED_ORIGINS` environment variable.
+
+### Render Web Service (Docker)
+
+1. Push the repository to GitHub (public).
+2. Create a **Web Service** → *Public Git repository* → `https://github.com/Ashishbhardwajofficial/cognevance_student-management-system` → branch `main`.
+3. Runtime: **Docker** (uses the root `Dockerfile`), region Singapore, plan Free, health check path `/`.
+4. Environment variables:
+   - `DB_URL` = `jdbc:mysql://<host>:4000/student_db?sslMode=REQUIRED` (TiDB Cloud requires TLS)
+   - `DB_USERNAME`, `DB_PASSWORD` (from TiDB Cloud → Connect)
+   - `APP_CORS_ALLOWED_ORIGINS` = `https://ashish-student-management-system.netlify.app`
+   - `PORT` is injected by Render automatically.
+5. Auto-deploy is enabled: every push to `main` triggers a new build.
+
+### Netlify (frontend)
+
+1. The static frontend is published from `src/main/resources/static` (configured in `netlify.toml`), no build command needed:
+   ```bash
+   npx netlify-cli deploy --prod --dir=src/main/resources/static --site=<site-id>
+   ```
+2. CORS for the Netlify origin is already configured on Render via `APP_CORS_ALLOWED_ORIGINS`.
+
+### Database setup
+
+Run `database/student_db.sql` on the cloud MySQL/TiDB instance. For the live demo, two sample students (Rahul Sharma and Ashish Kumar Ray) were inserted into `student_db.students`.
 
 ## GitHub Repository Preparation
 
 - Repository name required by the assignment: **`cognevance_student-management-system`** (format `cognevance_projectName`)
-- Recommended first push:
-
-```bash
-git init -b main
-git add .
-git commit -m "Initial commit: Student Management System (Spring Boot + JDBC + MySQL)"
-git remote add origin https://github.com/<your-username>/cognevance_student-management-system.git
-git push -u origin main
-```
-
-- `.gitignore` excludes `target/`, IDE folders, log files and `.env`. No credentials are committed: `application.properties` reads the database password from the `DB_PASSWORD` environment variable and stores no password value.
-- Make the repository **Public** so reviewers can access it and add the link to your submission email.
+- Repository: **https://github.com/Ashishbhardwajofficial/cognevance_student-management-system** (public)
+- Deployment: **Render** (Spring Boot API + static frontend, Docker) + **Netlify** (static frontend) + **TiDB Cloud Starter** (MySQL-compatible database)
+- `.gitignore` excludes `target/`, IDE folders, log files and `.env`. No credentials are committed: `application.properties` reads the database password from the `DB_PASSWORD` environment variable and stores no password value. Cloud credentials live only in Render environment variables.
 
 ## Submission Notes
 
-- Submit the GitHub repository link to `support@cognevance.online` along with your experience, review, and suggestions.
-- Include screenshots, this README, and the deployment link in the repository.
-- Add your live deployment URL once deployed: `https://<your-app-url>`
+- **GitHub repository:** https://github.com/Ashishbhardwajofficial/cognevance_student-management-system
+- **Live deployment links:**
+  - Full application (Render): https://student-management-system-2ywr.onrender.com
+  - Frontend (Netlify): https://ashish-student-management-system.netlify.app
+- Submit the repository link and deployment links to `support@cognevance.online` along with your experience, review, and suggestions.
+- Screenshots are in `screenshots/` and embedded above.
